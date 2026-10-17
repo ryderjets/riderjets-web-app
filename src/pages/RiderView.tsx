@@ -11,14 +11,14 @@ export default function RiderView() {
   const [trips, setTrips] = useState<Trip[]>([]);
 
   useEffect(() => {
-    const sub = client.models.Trip.observeQuery({ authMode: "apiKey" }).subscribe({
+    const sub = client.models.Trip.observeQuery({ authMode: "userPool" }).subscribe({
       next: (data) => setTrips(data.items.filter((t) => t.status === "IN_PROGRESS")),
     });
     return () => sub.unsubscribe();
   }, []);
 
   async function updateStatus(id: string, status: TripStatus) {
-    await client.models.Trip.update({ id, status }, { authMode: "apiKey" });
+    await client.models.Trip.update({ id, status }, { authMode: "userPool" });
   }
 
   return (

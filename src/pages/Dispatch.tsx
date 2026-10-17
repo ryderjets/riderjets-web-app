@@ -39,7 +39,7 @@ export default function Dispatch({ onSignOut, onNavChange }: Props) {
   useEffect(() => {
     fetchUserAttributes().then((a) => { if (a.email) setUserEmail(a.email); });
 
-    const sub = client.models.Trip.observeQuery({ authMode: "apiKey" }).subscribe({
+    const sub = client.models.Trip.observeQuery({ authMode: "userPool" }).subscribe({
       next: (data) => { setTrips([...data.items]); setLoading(false); },
       error: (err) => { console.error("Trip query error:", err); setError("Failed to load orders."); setLoading(false); },
     });
@@ -57,19 +57,19 @@ export default function Dispatch({ onSignOut, onNavChange }: Props) {
         id: editTrip.id,
         ...data,
         dateUpdated: new Date().toISOString(),
-      }, { authMode: "apiKey" });
+      }, { authMode: "userPool" });
     } else {
       await client.models.Trip.create({
         ...data,
         dateUpdated: new Date().toISOString(),
-      }, { authMode: "apiKey" });
+      }, { authMode: "userPool" });
     }
     setSheetOpen(false);
     setEditTrip(null);
   }
 
   async function handleDelete(id: string) {
-    await client.models.Trip.delete({ id }, { authMode: "apiKey" });
+    await client.models.Trip.delete({ id }, { authMode: "userPool" });
   }
 
   function openNew()          { setEditTrip(null);  setSheetOpen(true); }

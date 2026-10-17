@@ -27,7 +27,7 @@ const schema = a.schema({
       podKind:          a.enum(["UPLOAD", "URL", "NONE"]),
       metadata:         a.json(),
     })
-    .authorization((allow) => [allow.publicApiKey()]),
+    .authorization((allow) => [allow.authenticated()]),
 
   Driver: a
     .model({
@@ -48,7 +48,7 @@ const schema = a.schema({
       isAvailable:      a.boolean().default(true),
       updatedDate:      a.datetime(),
     })
-    .authorization((allow) => [allow.publicApiKey()]),
+    .authorization((allow) => [allow.authenticated()]),
 
   Vehicle: a
     .model({
@@ -80,7 +80,7 @@ const schema = a.schema({
       vettingStatus:    a.enum([...VETTING]),
       updatedDate:      a.datetime(),
     })
-    .authorization((allow) => [allow.publicApiKey()]),
+    .authorization((allow) => [allow.authenticated()]),
 
 });
 
@@ -89,7 +89,6 @@ export type Schema = ClientSchema<typeof schema>;
 export const data = defineData({
   schema,
   authorizationModes: {
-    defaultAuthorizationMode: "apiKey",
-    apiKeyAuthorizationMode: { expiresInDays: 365 },
+    defaultAuthorizationMode: "userPool",
   },
 });

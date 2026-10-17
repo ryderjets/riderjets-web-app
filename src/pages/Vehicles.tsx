@@ -133,12 +133,12 @@ export default function Vehicles() {
   const toastTimer = useRef<number | null>(null);
 
   useEffect(() => {
-    const sub = client.models.Vehicle.observeQuery({ authMode: "apiKey" }).subscribe({
+    const sub = client.models.Vehicle.observeQuery({ authMode: "userPool" }).subscribe({
       next: (d) => { 
         const todayStr = new Date().toISOString().split("T")[0];
         const updatedItems = d.items.map(item => {
           if (item.vettingStatus === 'VETTED' && item.insuranceExpiry && item.insuranceExpiry < todayStr) {
-             client.models.Vehicle.update({ id: item.id, vettingStatus: "INSURANCE_EXPIRED" }, { authMode: "apiKey" });
+             client.models.Vehicle.update({ id: item.id, vettingStatus: "INSURANCE_EXPIRED" }, { authMode: "userPool" });
              return { ...item, vettingStatus: "INSURANCE_EXPIRED" as VettingStatus };
           }
           return item;
@@ -147,7 +147,7 @@ export default function Vehicles() {
         setLoading(false); 
       },
     });
-    const subDrivers = client.models.Driver.observeQuery({ authMode: "apiKey" }).subscribe({
+    const subDrivers = client.models.Driver.observeQuery({ authMode: "userPool" }).subscribe({
       next: (d) => setDrivers([...d.items]),
     });
     return () => { sub.unsubscribe(); subDrivers.unsubscribe(); };
@@ -364,9 +364,9 @@ export default function Vehicles() {
     try {
       let res;
       if (editTarget) {
-        res = await client.models.Vehicle.update({ id: editTarget.id, ...payload }, { authMode: "apiKey" });
+        res = await client.models.Vehicle.update({ id: editTarget.id, ...payload }, { authMode: "userPool" });
       } else {
-        res = await client.models.Vehicle.create({ ...payload, vettingStatus: "PENDING_REVIEW" }, { authMode: "apiKey" });
+        res = await client.models.Vehicle.create({ ...payload, vettingStatus: "PENDING_REVIEW" }, { authMode: "userPool" });
       }
       if (res.errors) throw new Error(res.errors.map((e: any) => e.message).join(", "));
       setForm({ ...empty }); setShowDialog(false); setEditTarget(null);
@@ -512,7 +512,7 @@ export default function Vehicles() {
         return;
       }
     }
-    await client.models.Vehicle.update({ id: v.id, vettingStatus, updatedDate: new Date().toISOString() }, { authMode: "apiKey" });
+    await client.models.Vehicle.update({ id: v.id, vettingStatus, updatedDate: new Date().toISOString() }, { authMode: "userPool" });
   }
 
   const dialogInitial = editTarget ? { opacity: 0, y: -10 } : { x: "100%" };

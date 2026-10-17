@@ -137,7 +137,7 @@ export default function OrderSheet({ open, trip, onClose, onSave }: Props) {
     const yymm = `${String(now.getFullYear()).slice(2)}${String(now.getMonth() + 1).padStart(2, "0")}`;
     const { data } = await client.models.Trip.list({
       filter: { orderNumber: { beginsWith: yymm } },
-      authMode: "apiKey",
+      authMode: "userPool",
     });
     const seq = (data.length + 1).toString().padStart(4, "0");
     return `${yymm}-${seq}`;
@@ -146,9 +146,9 @@ export default function OrderSheet({ open, trip, onClose, onSave }: Props) {
   // Load vetted drivers + vehicles on open
   useEffect(() => {
     if (!open) return;
-    client.models.Driver.list({ filter: { vettingStatus: { eq: "VETTED" } }, authMode: "apiKey" })
+    client.models.Driver.list({ filter: { vettingStatus: { eq: "VETTED" } }, authMode: "userPool" })
       .then(({ data }) => setDrivers(data));
-    client.models.Vehicle.list({ filter: { vettingStatus: { eq: "VETTED" } }, authMode: "apiKey" })
+    client.models.Vehicle.list({ filter: { vettingStatus: { eq: "VETTED" } }, authMode: "userPool" })
       .then(({ data }) => setVehicles(data));
   }, [open]);
 

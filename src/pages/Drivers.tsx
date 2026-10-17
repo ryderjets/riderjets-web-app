@@ -179,12 +179,12 @@ export default function Drivers() {
   }
 
   useEffect(() => {
-    const sub = client.models.Driver.observeQuery({ authMode: "apiKey" }).subscribe({
+    const sub = client.models.Driver.observeQuery({ authMode: "userPool" }).subscribe({
       next: (d) => { 
         const todayStr = new Date().toISOString().split("T")[0];
         const updatedItems = d.items.map(item => {
           if (item.vettingStatus === 'VETTED' && item.licenseExpiry && item.licenseExpiry < todayStr) {
-             client.models.Driver.update({ id: item.id, vettingStatus: "LICENSE_EXPIRED" }, { authMode: "apiKey" });
+             client.models.Driver.update({ id: item.id, vettingStatus: "LICENSE_EXPIRED" }, { authMode: "userPool" });
              return { ...item, vettingStatus: "LICENSE_EXPIRED" as VettingStatus };
           }
           return item;
@@ -292,7 +292,7 @@ export default function Drivers() {
           panUrl: form.panUrl || undefined,
           notes: form.notes,
           updatedDate: new Date().toISOString(),
-        }, { authMode: "apiKey" });
+        }, { authMode: "userPool" });
       } else {
         res = await client.models.Driver.create({
           name: form.name, phone: form.phone,
@@ -310,7 +310,7 @@ export default function Drivers() {
           vettingStatus: "PENDING_REVIEW",
           isAvailable: true,
           updatedDate: new Date().toISOString(),
-        }, { authMode: "apiKey" });
+        }, { authMode: "userPool" });
       }
       if (res.errors) throw new Error(res.errors.map((e: any) => e.message).join(", "));
       setForm({ ...empty }); setShowDialog(false); setEditTarget(null);
@@ -330,7 +330,7 @@ export default function Drivers() {
         return;
       }
     }
-    await client.models.Driver.update({ id: d.id, vettingStatus, updatedDate: new Date().toISOString() }, { authMode: "apiKey" });
+    await client.models.Driver.update({ id: d.id, vettingStatus, updatedDate: new Date().toISOString() }, { authMode: "userPool" });
   }
 
   // Handlers for attachments

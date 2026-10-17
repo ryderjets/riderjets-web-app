@@ -19,7 +19,7 @@ export default function RecipientView() {
     try {
       const { data } = await client.models.Trip.list({
         filter: { orderNumber: { eq: input.trim() } },
-        authMode: "apiKey",
+        authMode: "userPool",
       });
       data.length === 0 ? setError("No order found with that number.") : setTrip(data[0]);
     } catch { setError("Lookup failed. Try again."); }
