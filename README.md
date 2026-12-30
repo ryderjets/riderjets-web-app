@@ -1,3 +1,21 @@
+## RyderJets Web App
+
+RyderJets is a logistics dispatch platform. This web app serves two roles:
+
+- **Admins** (RyderJets team) — dispatch, vet drivers and vehicles, assign trips, oversee all clients.
+- **Clients** (businesses) — sign up, create orders for their vendors, assign or request drivers, and track orders.
+
+Drivers will use a separate app (future). Orders are either **Adhoc** (priced per trip) or **Dedicated** (priced per km between a start and end date, with a discount capped at 15%).
+
+### Development
+
+- `npm run dev` — run locally. Needs `amplify_outputs.json` (git-ignored); generate it from the deployed backend with
+  `AWS_REGION=us-east-1 npx ampx generate outputs --app-id d3ipv45q76r4kq --branch main`
+  (this points localhost at **production data**), or run `npx ampx sandbox` for a private backend.
+- Pushing to `main` deploys backend and frontend via Amplify Hosting.
+
+---
+
 ## AWS Amplify React+Vite Starter Template
 
 This repository provides a starter template for creating applications using React+Vite and AWS Amplify, emphasizing easy setup for authentication, API, and database capabilities.
