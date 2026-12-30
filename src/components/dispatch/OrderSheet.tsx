@@ -26,6 +26,24 @@ export interface TripInput {
   notes:           string;
   podUrl:          string;
   podKind:         "UPLOAD" | "URL" | "NONE";
+  engagementType:  EngagementType;
+  ratePerKm:       number | null;
+  startDate:       string | null;
+  endDate:         string | null;
+  kmDriven:        number | null;
+  discountPercent: number | null;
+}
+
+export type EngagementType = "ADHOC" | "DEDICATED";
+
+export const MAX_DISCOUNT_PERCENT = 15;
+
+// Dedicated amount = km driven × rate per km, less the percentage discount (capped)
+export function dedicatedAmount(kmDriven: number | null, ratePerKm: number | null, discountPercent: number | null) {
+  const gross = (kmDriven ?? 0) * (ratePerKm ?? 0);
+  const pct = Math.min(Math.max(discountPercent ?? 0, 0), MAX_DISCOUNT_PERCENT);
+  const discount = gross * pct / 100;
+  return { gross, discount, net: Math.round((gross - discount) * 100) / 100 };
 }
 
 interface Props {
@@ -52,6 +70,12 @@ const STATUS_OPTIONS: { value: TripStatus; label: string }[] = [
 function getDefaultTransactionDate() {
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split("T")[0];
+}
+
+// Today's date as YYYY-MM-DD in the user's local timezone (toISOString would use UTC)
+function todayLocal() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 function formatPhoneInput(val: string): string {
@@ -107,10 +131,14 @@ const empty: TripInput = {
   orderNumber: "", vendor: "", driverName: "", driverPhone: "",
   vehicleType: "TATA_ACE", vehicleNumber: "", driverId: "", vehicleId: "",
   expense: 0, status: "IN_PROGRESS", notes: "", podUrl: "", podKind: "NONE",
+  engagementType: "ADHOC", ratePerKm: null, startDate: null, endDate: null, kmDriven: null, discountPercent: null,
 };
+
+const NUMERIC_FIELDS: (keyof TripInput)[] = ["ratePerKm", "kmDriven", "discountPercent"];
 
 export default function OrderSheet({ open, trip, onClose, onSave }: Props) {
   const [form, setForm]         = useState<TripInput>({ ...empty, orderNumber: "" });
+  const [initialForm, setInitialForm] = useState<TripInput>({ ...empty, orderNumber: "" });
   const [drivers, setDrivers]   = useState<Driver[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [fileLabel, setFileLabel] = useState<string>("");
@@ -154,7 +182,7 @@ export default function OrderSheet({ open, trip, onClose, onSave }: Props) {
 
   useEffect(() => {
     if (trip) {
-      setForm({
+      const loaded: TripInput = {
         transactionDate: trip.transactionDate ?? empty.transactionDate,
         orderNumber:     trip.orderNumber,
         vendor:          trip.vendor ?? "",
@@ -169,7 +197,15 @@ export default function OrderSheet({ open, trip, onClose, onSave }: Props) {
         notes:           trip.notes ?? "",
         podUrl:          trip.podUrl ?? "",
         podKind:         (trip.podKind ?? "NONE") as TripInput["podKind"],
-      });
+        engagementType:  (trip.engagementType ?? "ADHOC") as EngagementType,
+        ratePerKm:       trip.ratePerKm ?? null,
+        startDate:       trip.startDate ?? null,
+        endDate:         trip.endDate ?? null,
+        kmDriven:        trip.kmDriven ?? null,
+        discountPercent: trip.discountPercent ?? null,
+      };
+      setForm(loaded);
+      setInitialForm(loaded);
       setFileLabel(trip.podKind === "UPLOAD" && trip.podUrl ? getFileLabelFromKey(trip.podUrl) : "");
       setPreviewUrl(null);
       setGalleryUrls([]);
@@ -199,19 +235,59 @@ export default function OrderSheet({ open, trip, onClose, onSave }: Props) {
       // New order — generate number async
       const base = { ...empty };
       setForm(base);
+      setInitialForm(base);
       setFileLabel("");
       setPreviewUrl(null);
       setGalleryUrls([]);
       setShowPreview(false);
       setUploadSuccess(false);
       setUploadError(null);
-      generateOrderNumber().then((n) => setForm((f) => ({ ...f, orderNumber: n })));
+      generateOrderNumber().then((n) => {
+        setForm((f) => ({ ...f, orderNumber: n }));
+        setInitialForm((f) => ({ ...f, orderNumber: n }));
+      });
     }
   }, [trip, open]);
 
   const set = (field: keyof TripInput) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
-      setForm((f) => ({ ...f, [field]: field === "expense" ? parseFloat(e.target.value) || 0 : e.target.value }));
+      setForm((f) => {
+        const raw = e.target.value;
+        if (field === "expense") return { ...f, expense: parseFloat(raw) || 0 };
+        if (NUMERIC_FIELDS.includes(field)) return { ...f, [field]: raw === "" ? null : parseFloat(raw) };
+        if (field === "startDate" || field === "endDate") return { ...f, [field]: raw || null };
+        return { ...f, [field]: raw };
+      });
+
+  // Confirm before closing if anything was changed, since closing discards the edits
+  function handleClose() {
+    if (JSON.stringify(form) !== JSON.stringify(initialForm) &&
+        !window.confirm("You have unsaved changes. Exiting will clear them. Discard changes and exit?")) {
+      return;
+    }
+    onClose();
+  }
+
+  const isDedicated = form.engagementType === "DEDICATED";
+  const dedicated = dedicatedAmount(form.kmDriven, form.ratePerKm, form.discountPercent);
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (isDedicated) {
+      if (form.startDate && form.endDate && form.endDate < form.startDate) {
+        alert("End date must be on or after the start date.");
+        return;
+      }
+      if ((form.discountPercent ?? 0) > MAX_DISCOUNT_PERCENT) {
+        alert(`Discount cannot exceed ${MAX_DISCOUNT_PERCENT}%.`);
+        return;
+      }
+      // Dedicated orders store the per-km amount as the order expense so totals and KPIs include it
+      onSave({ ...form, expense: dedicated.net });
+    } else {
+      onSave({ ...form, ratePerKm: null, startDate: null, endDate: null, kmDriven: null, discountPercent: null });
+    }
+  }
 
   function pickDriver(d: Driver) {
     setForm((f) => ({
@@ -268,7 +344,7 @@ export default function OrderSheet({ open, trip, onClose, onSave }: Props) {
     <AnimatePresence>
       {open && (
         <>
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={handleClose}
             style={{ position: "fixed", inset: 0, zIndex: 200, background: "hsla(222,28%,4%,0.6)", backdropFilter: "blur(4px)" }} />
 
           <motion.div initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }}
@@ -283,20 +359,30 @@ export default function OrderSheet({ open, trip, onClose, onSave }: Props) {
                   {form.orderNumber || "Generating…"}
                 </span>
               </div>
-              <button onClick={onClose} aria-label="Close" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--muted-foreground)", padding: 4 }}><X size={20} /></button>
+              <button onClick={handleClose} aria-label="Close" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--muted-foreground)", padding: 4 }}><X size={20} /></button>
             </div>
 
             {/* Body */}
-            <form id="trip-form" onSubmit={(e) => { e.preventDefault(); onSave(form); }} style={{ flex: 1, overflowY: "auto", padding: 24 }}>
+            <form id="trip-form" onSubmit={handleSubmit} style={{ flex: 1, overflowY: "auto", padding: 24 }}>
 
               {/* Trip details */}
               <Sec icon={<Route size={16} />} label="Trip Details">
-                <Fld label="Transaction Date *"><input required type="date" value={form.transactionDate} onChange={set("transactionDate")} style={inp} /></Fld>
-                <Fld label="Status">
-                  <select value={form.status} onChange={set("status")} style={inp}>
-                    {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </select>
+                <Fld label="Transaction Date *">
+                  <DateWithToday required value={form.transactionDate} onChange={set("transactionDate")} onToday={() => setForm(f => ({ ...f, transactionDate: todayLocal() }))} />
                 </Fld>
+                <Row2>
+                  <Fld label="Status">
+                    <select value={form.status} onChange={set("status")} style={inp}>
+                      {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                  </Fld>
+                  <Fld label="Engagement">
+                    <select value={form.engagementType} onChange={set("engagementType")} style={inp}>
+                      <option value="ADHOC">Adhoc (per trip)</option>
+                      <option value="DEDICATED">Dedicated (per km)</option>
+                    </select>
+                  </Fld>
+                </Row2>
               </Sec>
 
               {/* Driver picker */}
@@ -352,8 +438,29 @@ export default function OrderSheet({ open, trip, onClose, onSave }: Props) {
               </Sec>
 
               {/* Expense */}
-              <Sec icon={<IndianRupee size={16} />} label="Expense">
-                <Fld label="Amount (₹)"><input type="number" min="0" step="0.01" value={form.expense || ""} onChange={set("expense")} placeholder="0.00" style={inp} /></Fld>
+              <Sec icon={<IndianRupee size={16} />} label={isDedicated ? "Expense — Dedicated (per km)" : "Expense — Adhoc (per trip)"}>
+                {isDedicated ? (
+                  <>
+                    <Row2>
+                      <Fld label="Start Date *">
+                        <DateWithToday required value={form.startDate ?? ""} onChange={set("startDate")} onToday={() => setForm(f => ({ ...f, startDate: todayLocal() }))} />
+                      </Fld>
+                      <Fld label="End Date *"><input required type="date" min={form.startDate ?? undefined} value={form.endDate ?? ""} onChange={set("endDate")} style={inp} /></Fld>
+                    </Row2>
+                    <Row2>
+                      <Fld label="Rate per km (₹) *"><input required type="number" min="0" step="0.01" value={form.ratePerKm ?? ""} onChange={set("ratePerKm")} placeholder="0.00" style={inp} /></Fld>
+                      <Fld label="KM Driven"><input type="number" min="0" step="any" value={form.kmDriven ?? ""} onChange={set("kmDriven")} placeholder="0" style={inp} /></Fld>
+                      <Fld label={`Discount % (max ${MAX_DISCOUNT_PERCENT})`}><input type="number" min="0" max={MAX_DISCOUNT_PERCENT} step="0.01" value={form.discountPercent ?? ""} onChange={set("discountPercent")} placeholder="0" style={inp} /></Fld>
+                    </Row2>
+                    <div style={{ display: "flex", gap: 24, flexWrap: "wrap", padding: "10px 14px", borderRadius: "var(--radius-md)", background: "hsla(243,75%,62%,0.06)", border: "1px solid hsla(243,75%,62%,0.2)", fontSize: 12, color: "var(--muted-foreground)" }}>
+                      <span>Gross: <strong style={{ color: "var(--foreground)" }}>₹{dedicated.gross.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</strong></span>
+                      <span>Discount: <strong style={{ color: "var(--foreground)" }}>−₹{dedicated.discount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</strong></span>
+                      <span>Amount: <strong style={{ color: "var(--primary)" }}>₹{dedicated.net.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</strong></span>
+                    </div>
+                  </>
+                ) : (
+                  <Fld label="Amount (₹)"><input type="number" min="0" step="0.01" value={form.expense || ""} onChange={set("expense")} placeholder="0.00" style={inp} /></Fld>
+                )}
               </Sec>
 
               {/* PoD */}
@@ -469,7 +576,7 @@ export default function OrderSheet({ open, trip, onClose, onSave }: Props) {
 
             {/* Footer */}
             <div style={{ padding: "16px 24px", borderTop: "1px solid var(--border)", display: "flex", gap: 10, justifyContent: "flex-end" }}>
-              <button type="button" onClick={onClose} style={ghostBtn}>Cancel</button>
+              <button type="button" onClick={handleClose} style={ghostBtn}>Cancel</button>
               <button type="submit" form="trip-form" style={primaryBtn}>{trip ? "Save changes" : "Create order"}</button>
             </div>
           </motion.div>
@@ -486,6 +593,17 @@ function Sec({ icon, label, children }: { icon: React.ReactNode; label: string; 
         {icon}<span style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em" }}>{label}</span>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>{children}</div>
+    </div>
+  );
+}
+function DateWithToday({ value, onChange, onToday, required }: { value: string; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void; onToday: () => void; required?: boolean }) {
+  return (
+    <div style={{ display: "flex", gap: 6 }}>
+      <input required={required} type="date" value={value} onChange={onChange} style={inp} />
+      <button type="button" onClick={onToday} title="Set to today"
+        style={{ padding: "0 10px", borderRadius: "var(--radius-md)", border: "1px solid var(--primary)", background: "hsla(243,75%,62%,0.12)", color: "var(--primary)", cursor: "pointer", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" }}>
+        Today
+      </button>
     </div>
   );
 }

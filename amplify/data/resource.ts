@@ -3,6 +3,7 @@ import { type ClientSchema, a, defineData } from "@aws-amplify/backend";
 const VEHICLE_TYPES = ["AUTO", "TROLLEY", "TATA_ACE", "SMALL_TRUCK", "LARGE_TRUCK", "OTHER"] as const;
 const VETTING       = ["PENDING_REVIEW", "VETTED", "SUSPENDED", "INSURANCE_EXPIRED", "LICENSE_EXPIRED"] as const;
 const TRIP_STATUS   = ["COMPLETED", "IN_PROGRESS", "PENDING", "BLOCKED", "ISSUES", "OTHER"] as const;
+const ENGAGEMENT    = ["ADHOC", "DEDICATED"] as const;
 
 const schema = a.schema({
 
@@ -25,6 +26,13 @@ const schema = a.schema({
       // PoD
       podUrl:           a.string(),
       podKind:          a.enum(["UPLOAD", "URL", "NONE"]),
+      // Engagement: ADHOC is billed per trip (expense); DEDICATED is billed per km over a period
+      engagementType:   a.enum([...ENGAGEMENT]),
+      ratePerKm:        a.float(),
+      startDate:        a.date(),
+      endDate:          a.date(),
+      kmDriven:         a.float(),
+      discountPercent:  a.float(),
       metadata:         a.json(),
     })
     .authorization((allow) => [allow.authenticated()]),
