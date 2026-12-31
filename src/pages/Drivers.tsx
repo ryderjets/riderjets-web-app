@@ -4,7 +4,8 @@ import { uploadFile, getFileUrl } from "../lib/storage";
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
 import pdfWorker from "pdfjs-dist/build/pdf.worker.min.js?url";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, X, Clock, ShieldCheck, ShieldAlert, User, Pencil } from "lucide-react";
+import { Plus, X, Clock, ShieldCheck, ShieldAlert, User, Pencil, Send } from "lucide-react";
+import RouteBroadcast from "../components/drivers/RouteBroadcast";
 import type { Schema } from "../../amplify/data/resource";
 
 GlobalWorkerOptions.workerSrc = pdfWorker;
@@ -84,6 +85,7 @@ export default function Drivers() {
   const [form, setForm]         = useState({ ...empty });
   const [initialForm, setInitialForm] = useState({ ...empty });
   const [saving, setSaving]     = useState(false);
+  const [showRoute, setShowRoute] = useState(false);
   const licenseInputRef = useRef<HTMLInputElement | null>(null);
 
   // File input refs
@@ -555,9 +557,16 @@ export default function Drivers() {
           <p style={{ color: "var(--muted-foreground)", fontSize: 13, marginTop: 4 }}>Manage and vet your driver network.</p>
         </div>
         {!loading && drivers.length > 0 && (
-          <button onClick={openAdd} style={primaryBtn}><Plus size={16} /> Add Driver</button>
+          <div style={{ display: "flex", gap: 10 }}>
+            <button onClick={() => setShowRoute(true)} style={{ ...ghostBtn, display: "inline-flex", alignItems: "center", gap: 6, color: "#128C7E", borderColor: "#25D366" }}><Send size={15} /> Send route</button>
+            <button onClick={openAdd} style={primaryBtn}><Plus size={16} /> Add Driver</button>
+          </div>
         )}
       </div>
+
+      <AnimatePresence>
+        {showRoute && <RouteBroadcast drivers={drivers} onClose={() => setShowRoute(false)} />}
+      </AnimatePresence>
 
       {loading ? (
         <div style={{ color: "var(--muted-foreground)", padding: 40, textAlign: "center" }}>Loading…</div>
